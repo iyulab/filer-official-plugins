@@ -2,7 +2,7 @@
   "name": "email",
   "displayName": "Email Integration",
   "version": "0.2.0",
-  "description": "Send emails via SMTP or API providers",
+  "description": "Send and receive email",
   "author": { "name": "iyulab", "url": "https://github.com/iyulab" },
   "repository": "https://github.com/iyulab/filer-official-plugins",
   "icon": "./assets/icon.svg",

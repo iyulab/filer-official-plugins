@@ -2,7 +2,7 @@
   "name": "discord",
   "displayName": "Discord Integration",
   "version": "0.1.1",
-  "description": "Send messages via Discord webhooks",
+  "description": "Send messages to a Discord channel",
   "author": { "name": "iyulab", "url": "https://github.com/iyulab" },
   "repository": "https://github.com/iyulab/filer-official-plugins",
   "icon": "./assets/icon.svg",

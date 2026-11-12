@@ -2,7 +2,7 @@
   "name": "slack",
   "displayName": "Slack Integration",
   "version": "0.1.1",
-  "description": "Send messages to Slack channels via Incoming Webhooks",
+  "description": "Send messages to a Slack channel",
   "author": { "name": "iyulab", "url": "https://github.com/iyulab" },
   "repository": "https://github.com/iyulab/filer-official-plugins",
   "license": "MIT",

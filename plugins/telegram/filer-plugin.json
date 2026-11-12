@@ -2,7 +2,7 @@
   "name": "telegram",
   "displayName": "Telegram Integration",
   "version": "0.1.0",
-  "description": "Send messages and files via Telegram Bot API",
+  "description": "Send messages and files to Telegram, and receive messages from it",
   "author": { "name": "iyulab", "url": "https://github.com/iyulab" },
   "repository": "https://github.com/iyulab/filer-official-plugins",
   "icon": "./assets/icon.svg",
