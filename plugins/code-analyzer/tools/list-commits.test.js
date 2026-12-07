@@ -79,7 +79,8 @@ test('list_commits returns the folder history newest first with shortstat counts
     assert.equal(result.ref, 'HEAD');
     assert.equal(result.count, 2);
     assert.equal(result.truncated, false);
-    assert.equal(path.resolve(result.repoRoot), path.resolve(fs.realpathSync(repo)));
+    // The same folder, not the same spelling: on Windows git and Node may differ in letter case, which path.relative ignores there.
+    assert.equal(path.relative(fs.realpathSync(repo), result.repoRoot), '');
     assert.deepEqual(result.commits.map((c) => c.hash), [second, first]);
     const [top] = result.commits;
     assert.equal(top.subject, 'second: change a, add b');
