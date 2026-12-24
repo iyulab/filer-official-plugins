@@ -4,6 +4,14 @@ const TEXT_EXTENSIONS = new Set([
   'log', 'tex', 'rtf', 'org', 'adoc', 'asciidoc',
 ]);
 
+// A PDF without a zero byte would otherwise pass for text, so the first bytes decide, not only a zero byte in the content.
+function documentKind(buffer) {
+  if (buffer.subarray(0, 1024).includes('%PDF-')) return 'a PDF';
+  if (buffer.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]))) return 'an Office document or another zipped file';
+  if (buffer.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]))) return 'an older Office document';
+  return null;
+}
+
 module.exports = async function handler(params, ctx) {
   const filePath = params.path;
   if (!filePath) return { success: false, error: 'path is required' };
@@ -13,6 +21,17 @@ module.exports = async function handler(params, ctx) {
   try {
     const buffer = await ctx.fs.read(filePath);
     const size = buffer.length;
+
+    const kind = documentKind(buffer);
+    if (kind) {
+      return {
+        success: false,
+        error: `This file is ${kind}, and this tool reads plain text only. The file can still be read: call ReadFile with the same path, which returns the text of PDF and Office documents.`,
+        path: filePath,
+        extension: ext,
+        size,
+      };
+    }
 
     if (!TEXT_EXTENSIONS.has(ext) && size > 1_000_000) {
       return {
@@ -29,7 +48,7 @@ module.exports = async function handler(params, ctx) {
     if (content.includes('\x00')) {
       return {
         success: false,
-        error: 'File appears to be binary and cannot be read as text.',
+        error: 'File appears to be binary and cannot be read as text by this tool. ReadFile reads documents and says what a file is.',
         path: filePath,
         extension: ext,
         size,
