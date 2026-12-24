@@ -63,8 +63,10 @@ async function launchEdge(chromium, ctx) {
     return await chromium.launch({ channel: 'msedge', headless: true })
   } catch (e) {
     const err = new Error(
-      'Microsoft Edge could not be started, so the page cannot be opened. ' +
-      'Edge ships with Windows; on other systems this tool is not available yet.')
+      'No browser could be started, so the page cannot be opened. ' +
+      (process.platform === 'darwin'
+        ? 'On a Mac this needs Google Chrome, Microsoft Edge or Chromium in the Applications folder.'
+        : 'On Windows this needs Microsoft Edge, which ships with it.'))
     err.cause = e
     throw err
   }

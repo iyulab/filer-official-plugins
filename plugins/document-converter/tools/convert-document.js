@@ -62,12 +62,15 @@ module.exports = async function handler(params, ctx) {
         break
     }
   } catch (e) {
-    // The PDF is printed by Microsoft Edge in the runtime; where it has none (macOS, a Windows without Edge) the runtime says
+    // The PDF is printed by an installed browser in the runtime; where there is none it can start, the runtime says
     // «not available in this host». Say what that means for the person, and what still works.
     if (targetFormat === 'pdf' && /not available in this host/.test(e.message)) {
       return {
         success: false,
-        error: 'PDF output is not available on this computer: it needs Microsoft Edge, which Filer uses to print the page. ' +
+        error: 'PDF output is not available on this computer: Filer prints the page with ' +
+          (process.platform === 'darwin'
+            ? 'Google Chrome, Microsoft Edge or Chromium, and none is in the Applications folder. '
+            : 'Microsoft Edge, and it was not found. ') +
           'HTML, Markdown and plain text work here.',
       }
     }
