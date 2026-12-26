@@ -1,7 +1,7 @@
 {
   "name": "data-converter",
   "displayName": "Data Converter",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Convert CSV, JSON, and Excel data files to another of those formats, and replace personal data in chosen columns with consistent pseudonyms",
   "author": { "name": "iyulab", "url": "https://github.com/iyulab" },
   "repository": "https://github.com/iyulab/filer-official-plugins",

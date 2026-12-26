@@ -57,6 +57,42 @@ function pseudonymize(rows, columns) {
   return { rows: out, key }
 }
 
+/** Text as it is compared: one Unicode form, no letter case; and for a phone-like value its digits alone, however they are spaced. */
+const fold = (value) => String(value).normalize('NFC').toLowerCase()
+const digitsOf = (text) => text.replace(/(\d)[\s().-]+(?=\d)/g, '$1')
+
+/** A test for «this text contains one of these words» whose cost does not grow with the number of words: one lookup per length. */
+function finder(words) {
+  const set = new Set(words)
+  const lengths = [...new Set(words.map((w) => w.length))].sort((a, b) => a - b)
+  return (text) => {
+    for (const n of lengths) {
+      if (n > text.length) return false
+      for (let i = 0; i + n <= text.length; i++) if (set.has(text.slice(i, i + n))) return true
+    }
+    return false
+  }
+}
+
+/**
+ * The columns that were not replaced and still say a replaced value in their text — a memo that names the customer. Returns
+ * [{ column, rows }] with the number of rows. Values under three characters are left out: they are found inside other words.
+ */
+function stillNamed(rows, columns, allColumns, key) {
+  const words = [...new Set(key.map((k) => fold(k.original).trim()))].filter((w) => [...w].length >= 3)
+  const numbers = [...new Set(words.map((w) => (/^[+\d\s().-]+$/.test(w) ? w.replace(/\D/g, '') : '')))].filter((n) => n.length >= 7)
+  const hasWord = finder(words)
+  const hasNumber = finder(numbers)
+  return allColumns.filter((c) => !columns.includes(c)).flatMap((column) => {
+    const count = rows.filter((row) => {
+      if (isEmpty(row[column])) return false
+      const text = fold(row[column])
+      return hasWord(text) || hasNumber(digitsOf(text))
+    }).length
+    return count > 0 ? [{ column, rows: count }] : []
+  })
+}
+
 module.exports = async function handler(params, ctx) {
   const { path: sourcePath, columns, outputFolder } = params
   if (!sourcePath || !outputFolder || !Array.isArray(columns) || columns.length === 0) {
@@ -123,6 +159,8 @@ module.exports = async function handler(params, ctx) {
     return { success: false, error: `Failed to write the pseudonymized copy: ${e.message}` }
   }
 
+  const left = stillNamed(rows, columns, table.columns, key)
+  const keyNote = 'Keep the key file private — it maps each pseudonym back to its value.'
   return {
     success: true,
     path: outputPath,
@@ -130,7 +168,10 @@ module.exports = async function handler(params, ctx) {
     rowCount: rows.length,
     columns,
     pseudonymCount: key.length,
-    note: 'The copy is safe to share without the key file; keep the key file private — it maps each pseudonym back to its value.',
+    ...(left.length > 0 ? { stillNamed: left } : {}),
+    note: left.length > 0
+      ? `The copy is NOT ready to share: ${left.map((l) => `"${l.column}" (${l.rows} ${l.rows === 1 ? 'row' : 'rows'})`).join(', ')} still ${left.length === 1 ? 'contains' : 'contain'} values that were replaced in the named columns. Remove them from the copy, or drop the column from it. ${keyNote}`
+      : `Only the named columns were replaced. No other column repeats their values, but people who are in none of the named columns are not looked for — read any free-text column before sharing. ${keyNote}`,
   }
 }
 

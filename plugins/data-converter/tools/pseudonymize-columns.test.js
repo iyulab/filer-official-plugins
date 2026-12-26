@@ -154,3 +154,40 @@ test('a pseudonymized copy or its key is not pseudonymized again', async () => {
     assert.deepEqual(fs.readdirSync(dir).sort(), ['customers.csv', 'customers.pseudonymized.csv', 'customers.pseudonymized.key.csv']);
   });
 });
+
+test('a column that was not named and repeats a replaced value is reported, and the copy is not called ready to share', async () => {
+  await withTempDir(async dir => {
+    const source = path.join(dir, 'orders.csv');
+    fs.writeFileSync(source, 'name,phone,memo,city\nAlice Kim,555-010-0120,ALICE KIM called,Seoul\nBob Lee,555-010-0126,Call back on 555 010 0126,Busan\nBob Lee,555-010-0126,Gift wrap,Busan\n');
+
+    const result = await handler({ path: source, columns: ['name', 'phone'], outputFolder: dir }, fsCtx());
+
+    assert.equal(result.success, true);
+    assert.deepEqual(result.stillNamed, [{ column: 'memo', rows: 2 }]);
+    assert.match(result.note, /NOT ready to share: "memo" \(2 rows\)/);
+  });
+});
+
+test('with nothing repeated, the note says what was and was not looked at', async () => {
+  await withTempDir(async dir => {
+    const source = path.join(dir, 'customers.csv');
+    fs.writeFileSync(source, people);
+
+    const result = await handler({ path: source, columns: ['name', 'email'], outputFolder: dir }, fsCtx());
+
+    assert.equal(result.stillNamed, undefined);
+    assert.match(result.note, /Only the named columns were replaced/);
+    assert.doesNotMatch(result.note, /safe to share/);
+  });
+});
+
+test('a short value found inside other words is not reported', async () => {
+  await withTempDir(async dir => {
+    const source = path.join(dir, 'staff.csv');
+    fs.writeFileSync(source, 'initials,city\nus,Busan\n');
+
+    const result = await handler({ path: source, columns: ['initials'], outputFolder: dir }, fsCtx());
+
+    assert.equal(result.stillNamed, undefined);
+  });
+});
