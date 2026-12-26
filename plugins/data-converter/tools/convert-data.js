@@ -33,16 +33,16 @@ module.exports = async function handler(params, ctx) {
     return { success: false, error: `Failed to read source file: ${e.message}` }
   }
 
-  let rows, columns
+  let table
   try {
-    ;({ rows, columns } = parseSource(buffer, sourceExt))
+    table = parseSource(buffer, sourceExt)
   } catch (e) {
     return { success: false, error: `Failed to parse source file: ${e.message}` }
   }
 
   let outputBuffer
   try {
-    outputBuffer = serialize(rows, columns, targetFormat)
+    outputBuffer = serialize(table, targetFormat)
   } catch (e) {
     return { success: false, error: `Failed to serialize output: ${e.message}` }
   }
@@ -53,5 +53,13 @@ module.exports = async function handler(params, ctx) {
     return { success: false, error: `Failed to write output file: ${e.message}` }
   }
 
-  return { success: true, path: outputPath, format: targetFormat, rowCount: rows.length }
+  return {
+    success: true,
+    path: outputPath,
+    format: targetFormat,
+    rowCount: table.rows.length,
+    ...(table.otherSheets.length > 0
+      ? { note: `Only the first sheet was converted. The workbook also has: ${table.otherSheets.join(', ')} — tell the person these are not in the new file.` }
+      : {}),
+  }
 }

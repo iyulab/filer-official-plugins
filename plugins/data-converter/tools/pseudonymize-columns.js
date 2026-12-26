@@ -43,7 +43,7 @@ function pseudonymize(rows, columns) {
       const original = row[column]
       if (isEmpty(original)) continue
       const map = maps.get(column)
-      const text = original instanceof Date ? original.toISOString() : String(original)
+      const text = String(original).trim() // a space around a name does not make it another person
       let pseudonym = map.get(text)
       if (pseudonym === undefined) {
         pseudonym = `${prefixFor(column)}-${String(map.size + 1).padStart(4, '0')}`
@@ -153,7 +153,7 @@ module.exports = async function handler(params, ctx) {
 
   const { rows, key } = pseudonymize(table.rows, columns)
   try {
-    await ctx.fs.write(outputPath, serialize(rows, table.columns, outputExt))
+    await ctx.fs.write(outputPath, serialize({ ...table, rows }, outputExt))
     await ctx.fs.write(keyPath, Buffer.from(toCsv(key, ['column', 'pseudonym', 'original']), 'utf-8'))
   } catch (e) {
     return { success: false, error: `Failed to write the pseudonymized copy: ${e.message}` }
@@ -161,6 +161,7 @@ module.exports = async function handler(params, ctx) {
 
   const left = stillNamed(rows, columns, table.columns, key)
   const keyNote = 'Keep the key file private — it maps each pseudonym back to its value.'
+  const sheetsNote = table.otherSheets.length > 0 ? ` Only the first sheet is in the copy; the workbook also has: ${table.otherSheets.join(', ')}.` : ''
   return {
     success: true,
     path: outputPath,
@@ -170,8 +171,8 @@ module.exports = async function handler(params, ctx) {
     pseudonymCount: key.length,
     ...(left.length > 0 ? { stillNamed: left } : {}),
     note: left.length > 0
-      ? `The copy is NOT ready to share: ${left.map((l) => `"${l.column}" (${l.rows} ${l.rows === 1 ? 'row' : 'rows'})`).join(', ')} still ${left.length === 1 ? 'contains' : 'contain'} values that were replaced in the named columns. Remove them from the copy, or drop the column from it. ${keyNote}`
-      : `Only the named columns were replaced. No other column repeats their values, but people who are in none of the named columns are not looked for — read any free-text column before sharing. ${keyNote}`,
+      ? `The copy is NOT ready to share: ${left.map((l) => `"${l.column}" (${l.rows} ${l.rows === 1 ? 'row' : 'rows'})`).join(', ')} still ${left.length === 1 ? 'contains' : 'contain'} values that were replaced in the named columns. Remove them from the copy, or drop the column from it. ${keyNote}${sheetsNote}`
+      : `Only the named columns were replaced. No other column repeats their values, but people who are in none of the named columns are not looked for — read any free-text column before sharing. ${keyNote}${sheetsNote}`,
   }
 }
 
