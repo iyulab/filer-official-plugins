@@ -89,7 +89,7 @@
       "name": "data-analyzer",
       "source": "./plugins/data-analyzer",
       "description": "Analyze CSV, JSON, and Excel data files: statistics, schema analysis, querying, and merging",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "category": "data",
       "tags": ["data", "csv", "json", "excel", "analytics", "schema"]
     },
@@ -113,7 +113,7 @@
       "name": "gif-maker",
       "source": "./plugins/gif-maker",
       "description": "Combine several images into one animated GIF",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "category": "media",
       "tags": ["gif", "animation", "image", "combine", "convert"]
     },

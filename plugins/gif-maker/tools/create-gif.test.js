@@ -303,3 +303,30 @@ test('create_gif requires paths and outputPath', async () => {
   assert.equal(result.success, false)
   assert.match(result.error, /required/)
 })
+
+test('create_gif keeps the look of busy pictures, and no frame is cut short', async () => {
+  await withTempDir(async (dir) => {
+    const width = 120, height = 120
+    let seed = 7
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    const data = new Uint8ClampedArray(width * height * 4)
+    for (let i = 0; i < width * height; i++) data.set([random() * 255, random() * 255, random() * 255, 255], i * 4)
+    const paths = [1, 2].map((n) => path.join(dir, `${n}.png`))
+    for (const p of paths) fs.writeFileSync(p, await encodePng({ width, height, data }))
+    const outputPath = path.join(dir, 'out.gif')
+
+    assert.equal((await handler({ paths, outputPath }, fsCtx())).success, true)
+
+    assert.ok(fs.statSync(outputPath).size > width * height * 2, 'the frames take more than a byte per pixel')
+    const reader = readGif(outputPath)
+    assert.equal(reader.numFrames(), 2)
+    const pixels = new Uint8Array(width * height * 4)
+    reader.decodeAndBlitFrameRGBA(1, pixels)
+    const off = pixels.reduce((sum, v, i) => sum + Math.abs(v - data[i]), 0) / (width * height * 3)
+    assert.ok(off < 20, `colors are ${off.toFixed(1)} off on average`)
+  })
+})
+
+test('the code that reads pictures is the same as the image converter\'s', () => {
+  assert.equal(fs.readFileSync(path.join(__dirname, 'codecs.js'), 'utf-8'), fs.readFileSync(path.join(__dirname, '../../image-converter/tools/codecs.js'), 'utf-8'))
+})

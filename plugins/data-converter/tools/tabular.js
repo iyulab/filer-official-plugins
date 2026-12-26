@@ -1,4 +1,5 @@
-// Reading and writing the tabular formats this plugin handles (CSV, JSON array of objects, Excel), shared by its tools.
+// Reading and writing tables (CSV, JSON array of objects, Excel). data-converter and data-analyzer each carry this file, the same
+// to the letter — a plugin is installed on its own; a test in data-analyzer compares the two.
 const XLSX = require('xlsx')
 const { decodeText } = require('./text')
 
@@ -147,16 +148,19 @@ function extensionOf(filePath) {
   return (filePath.split('.').pop() || '').toLowerCase()
 }
 
+const readWorkbook = (buffer) => XLSX.read(buffer, { type: 'buffer', cellNF: true })
+const sheetTable = (workbook, name) => toTable(sheetCells(workbook.Sheets[name], workbook.Workbook?.WBProps?.date1904))
+const csvTable = (text) => toTable(csvCells(text))
+
 /**
  * A file's table: { columns, header, rows, onlyText, otherSheets } — `onlyText`: the format has no numbers of its own (CSV);
  * `otherSheets`: the sheets of the workbook that are not in the table.
  */
 function parseSource(buffer, ext) {
   if (ext === 'xlsx' || ext === 'xls') {
-    const workbook = XLSX.read(buffer, { type: 'buffer', cellNF: true })
+    const workbook = readWorkbook(buffer)
     const [first, ...others] = workbook.SheetNames
-    const table = toTable(sheetCells(workbook.Sheets[first], workbook.Workbook?.WBProps?.date1904))
-    return { ...table, otherSheets: others.filter((name) => workbook.Sheets[name]?.['!ref']) }
+    return { ...sheetTable(workbook, first), otherSheets: others.filter((name) => workbook.Sheets[name]?.['!ref']) }
   }
   if (ext === 'json') {
     const parsed = JSON.parse(decodeText(buffer))
@@ -165,7 +169,7 @@ function parseSource(buffer, ext) {
     const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))]
     return { rows, columns, header: columns, otherSheets: [] }
   }
-  return { ...toTable(csvCells(decodeText(buffer))), onlyText: true, otherSheets: [] }
+  return { ...csvTable(decodeText(buffer)), onlyText: true, otherSheets: [] }
 }
 
 function serialize(table, format) {
@@ -192,4 +196,4 @@ async function targetExists(ctx, path) {
   }
 }
 
-module.exports = { SOURCE_EXTENSIONS, extensionOf, parseSource, serialize, toCsv, targetExists }
+module.exports = { SOURCE_EXTENSIONS, extensionOf, readWorkbook, sheetTable, csvTable, parseSource, serialize, toCsv, targetExists }

@@ -1,4 +1,5 @@
-const XLSX = require('xlsx');
+const { readWorkbook, sheetTable, csvTable } = require('./tabular');
+const { decodeText } = require('./text');
 
 function resolveSheetName(sheetNames, requested) {
   if (!requested) return sheetNames[0];
@@ -8,57 +9,21 @@ function resolveSheetName(sheetNames, requested) {
 }
 
 function parseExcel(buffer, maxRows, requestedSheet) {
-  const workbook = XLSX.read(buffer, { type: 'buffer', cellDates: true });
+  const workbook = readWorkbook(buffer);
   const sheetName = resolveSheetName(workbook.SheetNames, requestedSheet);
   if (sheetName === null) {
     return { error: `Sheet "${requestedSheet}" not found. Available sheets: ${workbook.SheetNames.join(', ')}` };
   }
 
-  const sheet = workbook.Sheets[sheetName];
-  const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-  const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
+  const { columns, rows } = sheetTable(workbook, sheetName);
   return {
     sheetName,
     sheetNames: workbook.SheetNames,
     columns,
-    rows: rows.slice(0, maxRows),
+    rows: JSON.parse(JSON.stringify(rows.slice(0, maxRows))), // plain values: a date goes out as its text
     rowCount: rows.length,
     truncated: rows.length > maxRows,
   };
-}
-
-function parseCsv(text, delimiter) {
-  const lines = text.split(/\r?\n/).filter(l => l.trim());
-  if (lines.length === 0) return { columns: [], rows: [], rowCount: 0 };
-
-  const splitRow = line => {
-    const result = [];
-    let current = '';
-    let inQuotes = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (ch === '"') {
-        if (inQuotes && line[i + 1] === '"') { current += '"'; i++; }
-        else inQuotes = !inQuotes;
-      } else if (ch === delimiter && !inQuotes) {
-        result.push(current.trim()); current = '';
-      } else {
-        current += ch;
-      }
-    }
-    result.push(current.trim());
-    return result;
-  };
-
-  const columns = splitRow(lines[0]);
-  const rows = lines.slice(1).map(line => {
-    const values = splitRow(line);
-    const row = {};
-    columns.forEach((col, i) => { row[col] = values[i] ?? ''; });
-    return row;
-  });
-
-  return { columns, rows, rowCount: rows.length };
 }
 
 module.exports = async function handler(params, ctx) {
@@ -90,7 +55,7 @@ module.exports = async function handler(params, ctx) {
       };
     }
 
-    const text = buffer.toString('utf-8');
+    const text = decodeText(buffer);
 
     if (ext === 'json') {
       const data = JSON.parse(text);
@@ -122,8 +87,8 @@ module.exports = async function handler(params, ctx) {
     }
 
     if (ext === 'csv' || ext === 'tsv') {
-      const delimiter = ext === 'tsv' ? '\t' : ',';
-      const { columns, rows, rowCount } = parseCsv(text, delimiter);
+      const { columns, rows } = csvTable(text);
+      const rowCount = rows.length;
       const preview = rows.slice(0, maxRows);
       return {
         success: true,

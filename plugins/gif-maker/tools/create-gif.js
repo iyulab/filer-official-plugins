@@ -1,57 +1,8 @@
-const { decodeToImageData } = require('./codecs.js')
+const { decodeToImageData, indexColors } = require('./codecs.js')
 
 const MIN_FRAMES = 2
 const MAX_FRAMES = 20
 const SUPPORTED_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'bmp'])
-
-// GIF frames are palette-indexed (max 256 colors, and omggif requires the palette length itself
-// to be a power of two — a plain color count like 137 throws). Quantize by exact-match dedup for
-// the first 256 distinct colors; a color seen after the palette fills maps to its nearest existing
-// palette entry (by RGB distance) rather than an arbitrary fixed index — real screenshots (anti-
-// aliased text) commonly have thousands of distinct colors, and mapping overflow to a single fixed
-// index visibly erases most of that detail instead of approximating it. Round the palette up to the
-// next power of two so omggif accepts it.
-function nearestColorIndex(colors, r, g, b) {
-  let best = 0
-  let bestDist = Infinity
-  for (let i = 0; i < colors.length; i++) {
-    const [cr, cg, cb] = colors[i]
-    const dr = r - cr, dg = g - cg, db = b - cb
-    const dist = dr * dr + dg * dg + db * db
-    if (dist < bestDist) {
-      bestDist = dist
-      best = i
-    }
-  }
-  return best
-}
-
-function quantizeFrame(imageData) {
-  const { width, height, data } = imageData
-  const colors = []
-  const colorMap = new Map()
-  const indexed = new Uint8Array(width * height)
-  for (let i = 0; i < width * height; i++) {
-    const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2]
-    const key = (r << 16) | (g << 8) | b
-    let idx = colorMap.get(key)
-    if (idx === undefined) {
-      if (colors.length < 256) {
-        idx = colors.length
-        colors.push([r, g, b])
-      } else {
-        idx = nearestColorIndex(colors, r, g, b)
-      }
-      colorMap.set(key, idx)
-    }
-    indexed[i] = idx
-  }
-  while (colors.length < 2) colors.push([0, 0, 0])
-  let paletteSize = 2
-  while (paletteSize < colors.length) paletteSize *= 2
-  while (colors.length < paletteSize) colors.push([0, 0, 0])
-  return { palette: colors.map(([r, g, b]) => (r << 16) | (g << 8) | b), indexed }
-}
 
 module.exports = async function handler(params, ctx) {
   const { paths, outputPath, frameDelayMs = 500, loop = true } = params
@@ -107,11 +58,13 @@ module.exports = async function handler(params, ctx) {
   const { width, height } = frames[0]
   const omggif = require('omggif')
   const delayCentiseconds = Math.round(frameDelayMs / 10)
-  const buf = Buffer.alloc(width * height * frames.length + 1024)
+  // Compressed, a busy frame can take more than a byte per pixel (codes of up to 12 bits), and what does not fit is lost without a word.
+  const buf = Buffer.alloc((width * height * 2 + 1024) * frames.length + 1024)
   const writer = new omggif.GifWriter(buf, width, height, loop ? { loop: 0 } : {})
   for (const frame of frames) {
-    const { palette, indexed } = quantizeFrame(frame)
-    writer.addFrame(0, 0, width, height, indexed, { palette, delay: delayCentiseconds })
+    const { palette, indexed, transparent } = indexColors(frame)
+    // A frame with see-through parts is taken off before the next one, or the pictures would pile up.
+    writer.addFrame(0, 0, width, height, indexed, { palette, delay: delayCentiseconds, ...(transparent === null ? {} : { transparent, disposal: 2 }) })
   }
   const outputBuffer = buf.subarray(0, writer.end())
 

@@ -1,6 +1,6 @@
 // The text of a file as the program that saved it meant it. A CSV «saved as CSV» by a Korean Excel is CP949, not UTF-8, and one saved
 // as «Unicode text» is UTF-16; read as UTF-8, every word in them turns into replacement marks. A file that is none of these is
-// refused — a guess would write wrong words into a file that looks converted.
+// refused — a guess would write wrong words into a file that looks converted. Carried by data-analyzer too, the same to the letter.
 
 /** The share of a text's non-ASCII characters that are Hangul syllables: other languages' bytes can be valid CP949 by accident. */
 function mostlyHangul(text) {

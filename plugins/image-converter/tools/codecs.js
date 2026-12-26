@@ -1,3 +1,5 @@
+// Reading and writing pictures. image-converter and gif-maker each carry this file, the same to the letter — a plugin is installed on
+// its own; a test in gif-maker compares the two.
 const { readFileSync } = require('node:fs')
 const { createRequire } = require('node:module')
 const req = createRequire(__filename)
@@ -107,8 +109,8 @@ function chooseColors(counts, limit) {
   return { palette, places }
 }
 
-function encodeGif(imageData) {
-  const omggif = require('omggif')
+/** The picture in at most 256 colors: { palette, indexed, transparent } — `transparent` is the place of see-through, or null. */
+function indexColors(imageData) {
   const { width, height, data } = imageData
   // GIF is palette-indexed: 256 colors, one of them given up for see-through when the picture has any (a pixel is either see-through
   // or not — half-way ones go onto white).
@@ -131,6 +133,13 @@ function encodeGif(imageData) {
   let paletteSize = 2
   while (paletteSize < palette.length) paletteSize *= 2
   while (palette.length < paletteSize) palette.push(0)
+  return { palette, indexed, transparent }
+}
+
+function encodeGif(imageData) {
+  const omggif = require('omggif')
+  const { width, height } = imageData
+  const { palette, indexed, transparent } = indexColors(imageData)
   const buf = Buffer.alloc(width * height * 4 + 1024)
   const writer = new omggif.GifWriter(buf, width, height, { palette })
   writer.addFrame(0, 0, width, height, indexed, transparent === null ? {} : { transparent })
@@ -245,4 +254,4 @@ async function encodeFromImageData(imageData, targetFormat) {
   }
 }
 
-module.exports = { decodeToImageData, encodeFromImageData }
+module.exports = { decodeToImageData, encodeFromImageData, indexColors }
