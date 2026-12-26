@@ -18,8 +18,7 @@ function separatorOf(text) {
 }
 
 /** The cells of a CSV, row by row (RFC 4180: a quoted cell may hold separators, quotes and line breaks). Cells are kept as written. */
-function csvCells(text) {
-  const separator = separatorOf(text)
+function csvCells(text, separator = separatorOf(text)) {
   const rows = []
   let row = []
   let cell = ''
@@ -150,7 +149,7 @@ function extensionOf(filePath) {
 
 const readWorkbook = (buffer) => XLSX.read(buffer, { type: 'buffer', cellNF: true })
 const sheetTable = (workbook, name) => toTable(sheetCells(workbook.Sheets[name], workbook.Workbook?.WBProps?.date1904))
-const csvTable = (text) => toTable(csvCells(text))
+const csvTable = (text, separator) => toTable(csvCells(text, separator))
 
 /**
  * A file's table: { columns, header, rows, onlyText, otherSheets } — `onlyText`: the format has no numbers of its own (CSV);

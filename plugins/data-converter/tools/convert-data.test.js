@@ -153,13 +153,17 @@ test('a CSV separated by semicolons or tabs has its columns', async () => {
   }
 });
 
-test('a CSV saved in CP949 or UTF-16 keeps its words, and bytes in an unknown encoding are refused', async () => {
+test('a CSV saved in CP949, UTF-16 or Windows-1252 keeps its words, and bytes in an unknown encoding are refused', async () => {
   const cp949 = Buffer.concat([Buffer.from([0xc0, 0xcc, 0xb8, 0xa7]), Buffer.from('\r\n'), Buffer.from([0xc7, 0xcf, 0xb4, 0xc3])]);
   assert.deepEqual(json(await convert('a.csv', cp949, 'json')), [{ 이름: '하늘' }]);
   assert.deepEqual(json(await convert('a.csv', Buffer.from('\ufeff이름\r\n하늘', 'utf16le'), 'json')), [{ 이름: '하늘' }]);
   const latin = await convert('a.csv', Buffer.from('ville\nOrl\xe9ans\n', 'latin1'), 'json');
-  assert.equal(latin.result.success, false);
-  assert.match(latin.result.error, /Save it as UTF-8/);
+  assert.deepEqual(json(latin), [{ ville: 'Orléans' }]);
+  const cut = Buffer.concat([Buffer.from('이름\n하늘과 바다와 별과 시\n'), Buffer.from([0xed, 0x95])]);
+  assert.equal(json(await convert('a.csv', cut, 'json'))[0].이름, '하늘과 바다와 별과 시');
+  const russian = await convert('a.csv', Buffer.from([0xcc, 0xee, 0xf1, 0xea, 0xe2, 0xe0, 0x0a, 0xc4, 0xee, 0xec]), 'json');
+  assert.equal(russian.result.success, false);
+  assert.match(russian.result.error, /Save it as UTF-8/);
 });
 
 test('a date in a sheet is written as the day the sheet shows, in every time zone', async () => {

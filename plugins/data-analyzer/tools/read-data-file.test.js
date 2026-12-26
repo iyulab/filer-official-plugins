@@ -168,6 +168,14 @@ test('read_data_file keeps a line break inside a cell in its cell, and reads a C
   });
 });
 
+test('read_data_file splits a .tsv at its tabs, whatever its heading holds', async () => {
+  await withTempDir(async dir => {
+    const filePath = path.join(dir, 'a.tsv');
+    fs.writeFileSync(filePath, 'name, first, last\tcity\nKim, Ha\tSeoul\n');
+    assert.deepEqual((await handler({ path: filePath }, fsCtx())).data, [{ 'name, first, last': 'Kim, Ha', city: 'Seoul' }]);
+  });
+});
+
 test('the code that reads tables is the same as the data converter\'s', () => {
   for (const file of ['tabular.js', 'text.js']) {
     assert.equal(fs.readFileSync(path.join(__dirname, file), 'utf-8'), fs.readFileSync(path.join(__dirname, '../../data-converter/tools', file), 'utf-8'), file);

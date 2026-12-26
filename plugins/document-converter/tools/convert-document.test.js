@@ -315,9 +315,10 @@ test('the code and styles of a web page are not part of its text', async () => {
   assert.equal((await convert('a.html', html, 'md')).text, '"Hi"…')
 })
 
-test('a text file saved in CP949 keeps its words, and one in an unknown encoding is refused', async () => {
+test('a text file saved in CP949 or Windows-1252 keeps its words, and one in an unknown encoding is refused', async () => {
   assert.match((await convert('a.txt', Buffer.from([0xc7, 0xcf, 0xb4, 0xc3]), 'html')).text, /<pre>하늘<\/pre>/)
-  const { result } = await convert('a.txt', Buffer.from('Orl\xe9ans', 'latin1'), 'html')
+  assert.match((await convert('a.txt', Buffer.from('Orl\xe9ans', 'latin1'), 'html')).text, /Orléans/)
+  const { result } = await convert('a.txt', Buffer.from([0xcc, 0xee, 0xf1, 0xea, 0xe2, 0xe0]), 'html')
   assert.equal(result.success, false)
   assert.match(result.error, /Save it as UTF-8/)
 })

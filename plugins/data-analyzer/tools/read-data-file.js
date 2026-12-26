@@ -87,7 +87,7 @@ module.exports = async function handler(params, ctx) {
     }
 
     if (ext === 'csv' || ext === 'tsv') {
-      const { columns, rows } = csvTable(text);
+      const { columns, rows } = csvTable(text, ext === 'tsv' ? '\t' : undefined);
       const rowCount = rows.length;
       const preview = rows.slice(0, maxRows);
       return {
