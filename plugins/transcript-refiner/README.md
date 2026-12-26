@@ -2,7 +2,7 @@
 
 Fixes what speech-to-text misheard in a WebVTT transcript, with the user's own configured model
 (through the host's `ai.complete` — this plugin holds no credentials). The refinement itself is
-[`PulsaTranscript.SDK`](https://www.nuget.org/packages/PulsaTranscript.SDK): every segment and timing
+[`Pulsa`](https://www.nuget.org/packages/Pulsa): every segment and timing
 is kept, a meaningless segment becomes `[unclear]`, and a correction that changes too much is not
 applied but listed as rejected, with the original.
 

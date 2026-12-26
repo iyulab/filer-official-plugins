@@ -16,7 +16,7 @@
   <Import Project="..\..\..\..\shared\dotnet\PluginHost.Shared.props" />
 
   <ItemGroup>
-    <PackageReference Include="PulsaRedact.SDK" Version="0.1.0" />
+    <PackageReference Include="PulsaMedia" Version="0.1.0" />
   </ItemGroup>
 
 </Project>

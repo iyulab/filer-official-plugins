@@ -28,16 +28,9 @@ affecting every plugin, out of scope here).
 ## Building the host
 
 Mirrors `video-composer`'s exact `runtime:"process"` shape — own NativeAOT `.csproj`, a
-`PackageReference` to `PulsaRedact.SDK`, and a bundled ffmpeg the same (undecided-but-working) way
+`PackageReference` to `PulsaMedia`, and a bundled ffmpeg the same (undecided-but-working) way
 `video-composer` bundles its own: a `bin/ffmpeg/` folder next to the published executable, placed
 there manually during dev.
-
-Until `PulsaRedact.SDK` is published to nuget.org, restoring this project needs a locally configured
-NuGet source pointing at wherever that package is packed to during development — no path or feed
-location is hardcoded in this project's `.csproj` on purpose (a machine-specific path does not belong
-in a public project file); add
-one with `dotnet nuget add source <your local feed path>` before restoring, and drop it again once the
-package ships to nuget.org and the `PackageReference` resolves from there directly.
 
 ```
 dotnet publish src/MediaRedactor.PluginHost -c Release -r win-x64 --self-contained -p:PublishAot=true -o bin

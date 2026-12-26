@@ -1,7 +1,7 @@
 {
   "name": "transcript-refiner",
   "displayName": "Transcript Refiner",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Fix what speech-to-text misheard in a transcript (.vtt) with your own model — every segment and timing kept, every change listed",
   "author": {
     "name": "iyulab",

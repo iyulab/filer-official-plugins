@@ -1,7 +1,7 @@
 {
   "name": "media-redactor",
   "displayName": "Media Redactor",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Pixelate a region of an image or video to hide sensitive info before sharing it",
   "author": { "name": "iyulab", "url": "https://github.com/iyulab" },
   "repository": "https://github.com/iyulab/filer-official-plugins",
