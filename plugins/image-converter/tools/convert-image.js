@@ -71,6 +71,9 @@ module.exports = async function handler(params, ctx) {
     format: targetFormat,
     width: imageData.width,
     height: imageData.height,
+    ...(imageData.frames > 1
+      ? { note: `The GIF moves: only the first of its ${imageData.frames} frames is in the new picture. Tell the person.` }
+      : {}),
   }
 }
 

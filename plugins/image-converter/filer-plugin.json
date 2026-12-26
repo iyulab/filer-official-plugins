@@ -1,7 +1,7 @@
 {
   "name": "image-converter",
   "displayName": "Image Converter",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Convert PNG, JPEG, WebP, GIF, and BMP images to another of those formats",
   "author": { "name": "iyulab", "url": "https://github.com/iyulab" },
   "repository": "https://github.com/iyulab/filer-official-plugins",
