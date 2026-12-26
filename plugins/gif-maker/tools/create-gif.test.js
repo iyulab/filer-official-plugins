@@ -6,6 +6,7 @@ const path = require('node:path')
 const { readFileSync } = require('node:fs')
 const { createRequire } = require('node:module')
 const handler = require('./create-gif.js')
+const { resize } = require('./fit.js')
 
 const req = createRequire(__filename)
 
@@ -223,20 +224,89 @@ test('create_gif refuses to overwrite an existing output file', async () => {
   })
 })
 
-test('create_gif rejects images with mismatched dimensions, naming the offending file', async () => {
+/** One color all over, with a one-color edge — an edge that is missing was cut off. */
+async function writeFramed(dir, name, width, height, color, edge = 0) {
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const atEdge = x < edge || y < edge || x >= width - edge || y >= height - edge
+    data.set(atEdge ? [255, 255, 0, 255] : color, (y * width + x) * 4)
+  }
+  const p = path.join(dir, name)
+  fs.writeFileSync(p, await encodePng({ width, height, data }))
+  return p
+}
+
+function frameOf(reader, n) {
+  const data = new Uint8Array(reader.width * reader.height * 4)
+  reader.decodeAndBlitFrameRGBA(n, data)
+  return (x, y) => [...data.subarray((y * reader.width + x) * 4, (y * reader.width + x) * 4 + 4)]
+}
+const near = (seen, wanted) => assert.ok(seen.every((v, i) => Math.abs(v - wanted[i]) <= 12), `${seen} is not ${wanted}`)
+
+test('create_gif shows a picture of another shape whole, between bars', async () => {
   await withTempDir(async (dir) => {
     const paths = [
-      await writePngFrame(dir, 'a.png', 4, 4, 1),
-      await writePngFrame(dir, 'b.png', 8, 8, 2),
+      await writeFramed(dir, 'upright.png', 60, 80, [0, 0, 200, 255], 8),
+      await writeFramed(dir, 'wide-1.png', 80, 60, [200, 0, 0, 255], 8),
+      await writeFramed(dir, 'wide-2.png', 160, 120, [0, 160, 0, 255], 16),
     ]
     const outputPath = path.join(dir, 'out.gif')
 
     const result = await handler({ paths, outputPath }, fsCtx())
 
-    assert.equal(result.success, false)
-    assert.match(result.error, /b\.png/)
-    assert.match(result.error, /4x4|8x8/)
+    assert.equal(result.success, true)
+    // Most pictures are wide, so the GIF is wide, as large as the largest of them.
+    assert.deepEqual([result.width, result.height], [160, 120])
+    assert.equal(result.bytes, fs.statSync(outputPath).size)
+    assert.deepEqual(result.resized, [`${paths[0]} was 60x80`, `${paths[1]} was 80x60`])
+    const reader = readGif(outputPath)
+    const upright = frameOf(reader, 0) // 90 of the 160 across, 35 of bar on each side
+    near(upright(10, 60), [0, 0, 0, 255])
+    near(upright(150, 60), [0, 0, 0, 255])
+    near(upright(80, 60), [0, 0, 200, 255])
+    for (const [x, y] of [[40, 60], [119, 60], [80, 4], [80, 115]]) near(upright(x, y), [255, 255, 0, 255])
+    const wide = frameOf(reader, 1)
+    near(wide(80, 60), [200, 0, 0, 255])
+    for (const [x, y] of [[4, 60], [155, 60], [80, 4], [80, 115]]) near(wide(x, y), [255, 255, 0, 255])
   })
+})
+
+test('create_gif keeps the bars of a see-through picture see-through', async () => {
+  await withTempDir(async (dir) => {
+    const holed = makeTestImageData(20, 40, 1)
+    for (let i = 0; i < 100; i++) holed.data[i * 4 + 3] = 0
+    const logo = path.join(dir, 'logo.png')
+    fs.writeFileSync(logo, await encodePng(holed))
+    const paths = [await writeFramed(dir, 'a.png', 40, 40, [200, 0, 0, 255]), logo, await writeFramed(dir, 'c.png', 40, 40, [0, 0, 200, 255])]
+    const outputPath = path.join(dir, 'out.gif')
+
+    assert.equal((await handler({ paths, outputPath }, fsCtx())).success, true)
+
+    assert.equal(frameOf(readGif(outputPath), 1)(2, 20)[3], 0)
+  })
+})
+
+test('create_gif keeps pictures of one size as they are, and makes larger ones smaller in their shape', async () => {
+  await withTempDir(async (dir) => {
+    const paths = [await writeFramed(dir, 'a.png', 400, 300, [200, 0, 0, 255]), await writeFramed(dir, 'b.png', 400, 300, [0, 0, 200, 255])]
+    const as = async (name, more) => handler({ paths, outputPath: path.join(dir, name), ...more }, fsCtx())
+
+    const whole = await as('whole.gif', {})
+    assert.deepEqual([whole.width, whole.height, whole.resized], [400, 300, undefined])
+    const small = await as('small.gif', { longestSide: 100 })
+    assert.deepEqual([small.width, small.height, small.resized.length], [100, 75, 2])
+    near(frameOf(readGif(path.join(dir, 'small.gif')), 1)(50, 40), [0, 0, 200, 255])
+  })
+})
+
+test('a picture made smaller is the average of what was there', () => {
+  // A checkerboard of single pixels: picking pixels gives black or white, averaging them gives grey.
+  const width = 90, height = 60
+  const data = new Uint8ClampedArray(width * height * 4)
+  for (let i = 0; i < width * height; i++) data.fill((i + Math.floor(i / width)) % 2 * 255, i * 4, i * 4 + 3).fill(255, i * 4 + 3, i * 4 + 4)
+  const out = resize({ width, height, data }, { width: 30, height: 20 })
+  assert.deepEqual([out.width, out.height], [30, 20])
+  for (let i = 0; i < 30 * 20; i++) near([...out.data.subarray(i * 4, i * 4 + 4)], [128, 128, 128, 255])
 })
 
 test('create_gif reports a clear error for a corrupt source file, not a crash', async () => {

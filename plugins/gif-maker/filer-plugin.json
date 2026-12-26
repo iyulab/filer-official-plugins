@@ -1,7 +1,7 @@
 {
   "name": "gif-maker",
   "displayName": "GIF Maker",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Combine several images into one animated GIF",
   "author": { "name": "iyulab", "url": "https://github.com/iyulab" },
   "repository": "https://github.com/iyulab/filer-official-plugins",
@@ -22,7 +22,8 @@
         "parameter": true,
         "deny": ["**/.env", "**/.env.*", "**/.ssh/**", "**/*.pem", "**/*.key"]
       }
-    }
+    },
+    "execution": { "timeout": "120s" }
   },
   "contributes": {
     "tools": [
@@ -30,7 +31,7 @@
         "id": "create_gif",
         "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false },
         "title": "Create GIF from Images",
-        "description": "Combine 2-20 PNG, JPEG, WebP, or BMP images (all the same size) into one animated GIF. Requires paths, outputPath. Optional frameDelayMs (default 500) and loop (default true). Refuses to overwrite an existing file at outputPath.",
+        "description": "Combine 2-20 PNG, JPEG, WebP, or BMP images into one animated GIF. The images may differ in size and shape and may be full-size phone photos: each is turned upright, scaled and shown whole, so pass the original files as they are. Requires paths, outputPath. Optional frameDelayMs (default 500), loop (default true) and longestSide (default 1920 pixels). Returns the GIF's width, height, bytes and frame count. Refuses to overwrite an existing file at outputPath.",
         "schema": "./tools/create-gif.schema.json",
         "handler": "./tools/create-gif.js"
       }

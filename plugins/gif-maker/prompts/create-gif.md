@@ -11,5 +11,6 @@ Call the `create_gif` tool with:
 - `outputPath`: a new `.gif` file in the same folder as the source images, with a descriptive
   filename that does not already exist
 
-If the tool reports the images have mismatched dimensions, tell the user which file doesn't match
-and stop — do not try to resize or crop the images yourself.
+The images may differ in size and shape: the tool fits them. Pass the files as they are — do not
+resize, rotate or copy them yourself. When the result lists `resized` pictures, say in one sentence
+that they were fitted.

@@ -3,7 +3,7 @@
   "properties": {
     "paths": {
       "type": "array",
-      "description": "Source image files to combine, in frame order (2-20 of .png, .jpg, .jpeg, .webp, .bmp). All must be the same width and height.",
+      "description": "Source image files to combine, in frame order (2-20 of .png, .jpg, .jpeg, .webp, .bmp). Any sizes and shapes, phone photos included: give the original files, do not resize, rotate or copy them first.",
       "items": {
         "type": "string",
         "format": "file-path"
@@ -26,6 +26,13 @@
       "type": "boolean",
       "description": "Whether the GIF loops forever (true) or plays once and stops (false). Defaults to true.",
       "default": true
+    },
+    "longestSide": {
+      "type": "integer",
+      "description": "The GIF's longest side in pixels, at most; pictures are only made smaller to meet it. Defaults to 1920. The result says how many bytes the GIF takes: call again with a smaller value and another outputPath when it must be a smaller file.",
+      "default": 1920,
+      "minimum": 16,
+      "maximum": 8192
     }
   },
   "required": ["paths", "outputPath"]

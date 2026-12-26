@@ -113,7 +113,7 @@
       "name": "gif-maker",
       "source": "./plugins/gif-maker",
       "description": "Combine several images into one animated GIF",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "category": "media",
       "tags": ["gif", "animation", "image", "combine", "convert"]
     },
