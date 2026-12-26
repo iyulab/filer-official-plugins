@@ -1,4 +1,4 @@
-const { toHtmlIntermediate, htmlToMd, htmlToText } = require('./converters.js')
+const { toHtmlIntermediate, toPage, htmlToMd, htmlToText, picturesBeside } = require('./converters.js')
 
 const SUPPORTED_SOURCE_EXTENSIONS = new Set(['docx', 'md', 'html', 'txt'])
 const SUPPORTED_TARGET_FORMATS = new Set(['pdf', 'html', 'md', 'txt'])
@@ -45,11 +45,12 @@ module.exports = async function handler(params, ctx) {
     return { success: false, error: `Failed to parse source document: ${e.message}` }
   }
 
+  const title = sourcePath.split(/[\\/]/).pop().replace(/\.[^.]*$/, '')
   let outputBuffer
   try {
     switch (targetFormat) {
       case 'html':
-        outputBuffer = Buffer.from(html, 'utf-8')
+        outputBuffer = Buffer.from(toPage(html, title), 'utf-8')
         break
       case 'md':
         outputBuffer = Buffer.from(htmlToMd(html), 'utf-8')
@@ -58,7 +59,7 @@ module.exports = async function handler(params, ctx) {
         outputBuffer = Buffer.from(htmlToText(html), 'utf-8')
         break
       case 'pdf':
-        outputBuffer = await ctx.renderHtmlToPdf(html)
+        outputBuffer = await ctx.renderHtmlToPdf(toPage(html, title))
         break
     }
   } catch (e) {
@@ -83,7 +84,15 @@ module.exports = async function handler(params, ctx) {
     return { success: false, error: `Failed to write output file: ${e.message}` }
   }
 
-  return { success: true, path: outputPath, format: targetFormat }
+  const missing = targetFormat === 'pdf' ? picturesBeside(html) : 0
+  return {
+    success: true,
+    path: outputPath,
+    format: targetFormat,
+    ...(missing > 0
+      ? { note: `${missing} ${missing === 1 ? 'picture is' : 'pictures are'} not in the PDF: the document points to them instead of holding them. Tell the person.` }
+      : {}),
+  }
 }
 
 // Hosts from 2026-09-12 on expose ctx.fs.exists; older hosts do not (the packaged app fetches these

@@ -263,3 +263,66 @@ test('convert_document requires path, targetFormat, and outputPath', async () =>
   assert.equal(result.success, false)
   assert.match(result.error, /required/)
 })
+
+/** Converts `content` (text or bytes) and returns the result, the written text and the HTML given to the PDF printer. */
+async function convert(name, content, targetFormat) {
+  let out
+  await withTempDir(async (dir) => {
+    const sourcePath = path.join(dir, name)
+    fs.writeFileSync(sourcePath, content)
+    const outputPath = path.join(dir, `out.${targetFormat}`)
+    let printed = null
+    const ctx = fsCtx({ renderHtmlToPdf: async (html) => { printed = html; return Buffer.from('%PDF-1.4 fake') } })
+    const result = await handler({ path: sourcePath, targetFormat, outputPath }, ctx)
+    out = { result, printed, text: result.success ? fs.readFileSync(outputPath, 'utf-8') : null }
+  })
+  return out
+}
+const TABLE = '| shop | total |\n|---|---:|\n| 은평점 | 41,200 |\n| 해운대점 | 980 |\n'
+
+test('a page made from Markdown says which charset it is in, so a browser shows its words', async () => {
+  const { text } = await convert('보고서.md', `# 보고\n\n${TABLE}`, 'html')
+  assert.match(text, /^<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n<title>보고서<\/title>/)
+  assert.match(text, /<h1>보고<\/h1>/)
+})
+
+test('a page in another charset is read in it, and says UTF-8 once it is written as UTF-8', async () => {
+  const head = '<html><head><meta http-equiv="Content-Type" content="text/html; charset=windows-1252"><title>t</title></head><body>'
+  const { printed } = await convert('a.html', Buffer.from(`${head}Orl\xe9ans</body></html>`, 'latin1'), 'pdf')
+  assert.match(printed, /Orléans/)
+  assert.match(printed, /<head><meta charset="utf-8"><title>/)
+  assert.doesNotMatch(printed, /1252/)
+})
+
+test('a table stays a table in Markdown', async () => {
+  assert.equal((await convert('a.html', '<table><tr><th>a</th><th>b</th></tr><tr><td><p>x|y</p></td><td><b>1</b><br>2</td></tr></table>', 'md')).text,
+    '| a | b |\n| --- | --- |\n| x\\|y | **1**<br>2 |')
+})
+
+test('a cell that spans rows or columns leaves the others under their own headings', async () => {
+  const html = '<table><tr><th>a</th><th>b</th><th>c</th></tr><tr><td rowspan="2">1</td><td colspan="2">2</td></tr><tr><td>3</td><td>4</td></tr></table>'
+  assert.equal((await convert('a.html', html, 'txt')).text, 'a\tb\tc\n1\t2\n\t3\t4')
+})
+
+test('plain text has the rows of a table on their lines, the characters themselves and the address of a link', async () => {
+  const { text } = await convert('a.md', `Tom & "Jerry's" <5\n\n${TABLE}\n- [x] done\n\n[more](https://example.com/q)\n`, 'txt')
+  assert.equal(text, 'Tom & "Jerry\'s" <5\n\nshop\ttotal\n은평점\t41,200\n해운대점\t980\n\n-   [x] done\n\nmore (https://example.com/q)')
+})
+
+test('the code and styles of a web page are not part of its text', async () => {
+  const html = '<html><head><title>T</title><style>p{color:red}</style><script>var x=1</script></head><body><p>&quot;Hi&quot;&hellip;</p></body></html>'
+  assert.equal((await convert('a.html', html, 'txt')).text, '"Hi"…')
+  assert.equal((await convert('a.html', html, 'md')).text, '"Hi"…')
+})
+
+test('a text file saved in CP949 keeps its words, and one in an unknown encoding is refused', async () => {
+  assert.match((await convert('a.txt', Buffer.from([0xc7, 0xcf, 0xb4, 0xc3]), 'html')).text, /<pre>하늘<\/pre>/)
+  const { result } = await convert('a.txt', Buffer.from('Orl\xe9ans', 'latin1'), 'html')
+  assert.equal(result.success, false)
+  assert.match(result.error, /Save it as UTF-8/)
+})
+
+test('pictures a PDF cannot carry are counted in the answer', async () => {
+  assert.match((await convert('a.md', '![plan](plan.png)\n', 'pdf')).result.note, /1 picture is not in the PDF/)
+  assert.equal((await convert('a.md', 'no picture\n', 'pdf')).result.note, undefined)
+})

@@ -105,7 +105,7 @@
       "name": "image-converter",
       "source": "./plugins/image-converter",
       "description": "Convert PNG, JPEG, WebP, GIF, and BMP images to another format",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "category": "media",
       "tags": ["convert", "image", "png", "jpg", "jpeg", "webp", "gif", "bmp"]
     },
@@ -129,7 +129,7 @@
       "name": "document-converter",
       "source": "./plugins/document-converter",
       "description": "Convert Word documents, Markdown, HTML, and plain text to PDF, HTML, Markdown, or plain text",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "category": "document",
       "tags": ["convert", "document", "docx", "word", "pdf", "markdown", "md", "html", "txt"]
     },
