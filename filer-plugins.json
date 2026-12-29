@@ -161,7 +161,7 @@
       "name": "transcript-refiner",
       "source": "./plugins/transcript-refiner",
       "description": "Fix what speech-to-text misheard in a transcript, keeping every segment and timing",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "category": "media",
       "tags": ["transcript", "vtt", "speech-to-text", "correction"]
     }

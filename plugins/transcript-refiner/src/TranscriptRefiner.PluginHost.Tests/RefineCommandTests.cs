@@ -119,6 +119,36 @@ public sealed class RefineCommandTests : IDisposable
         changes.RootElement.GetProperty("rejected")[0].GetProperty("original").GetString().Should().Contain("김인수");
     }
 
+    [Theory]
+    [InlineData("예산은 1,200만 원입니다", "예산은 1,300만 원입니다")]
+    [InlineData("창고에 재고가 있습니다", "창고에 재고가 없습니다")]
+    [InlineData("we can ship it on Monday", "we can't ship it on Monday")]
+    public async Task A_correction_that_changes_a_number_or_a_yes_into_a_no_is_listed_not_written(string spoken, string changed)
+    {
+        var source = Write("m.vtt", $"WEBVTT\n\n00:00:00.000 --> 00:00:04.000\n{spoken}\n");
+
+        var result = await RefineCommand.RunAsync(new ScriptedModel($"[0] {changed}"), source, Path.Combine(_dir, "m.clean.vtt"), Path.Combine(_dir, "m.changes.json"), null, TestContext.Current.CancellationToken);
+
+        result.Applied.Should().Be(0);
+        result.Rejected.Should().Be(1);
+        File.ReadAllText(result.OutputPath).Should().Contain(spoken).And.NotContain(changed);
+        using var changes = JsonDocument.Parse(File.ReadAllText(result.ChangesPath));
+        changes.RootElement.GetProperty("rejected")[0].GetProperty("original").GetString().Should().Be(spoken);
+    }
+
+    [Theory]
+    [InlineData("# Names\n\n- 김민수\n- 해운대점\n")]
+    [InlineData("김민수\n해운대점\n")]
+    public async Task A_glossary_is_read_from_bullets_or_from_one_term_per_line(string glossary)
+    {
+        var source = Write("m.vtt", Vtt);
+        var model = new CapturingModel("");
+
+        await RefineCommand.RunAsync(model, source, Path.Combine(_dir, "m.clean.vtt"), Path.Combine(_dir, "m.changes.json"), Write("terms.md", glossary), TestContext.Current.CancellationToken);
+
+        model.Prompt.Should().Contain("김민수").And.Contain("해운대점");
+    }
+
     [Fact]
     public async Task Refuses_to_overwrite_and_asks_the_model_nothing()
     {

@@ -16,7 +16,7 @@
   <Import Project="..\..\..\..\shared\dotnet\PluginHost.Shared.props" />
 
   <ItemGroup>
-    <PackageReference Include="Pulsa" Version="0.2.0" />
+    <PackageReference Include="Pulsa" Version="0.2.1" />
     <PackageReference Include="Microsoft.Extensions.AI.Abstractions" Version="10.11.0" />
   </ItemGroup>
 
